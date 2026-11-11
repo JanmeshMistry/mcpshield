@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Doorkeeper runtime artifacts — never commit these
+audit.jsonl
+audit.db
+audit*.jsonl
+data/demo.db
+policies.json
+approvals.json
+approvals.json.tmp
+state/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Local validation outputs and developer tooling
+.pytest_cache/
+audit-results/
+audit-tests.log
+baseline_log.txt
+baseline_server_output.txt
+phase3_artifact_hashes.json
+prepush_checks.txt
+git_history_fuller.txt
