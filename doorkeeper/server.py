@@ -307,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"doorkeeper listening on {HOST}:{PORT}  (POST /tool, GET /health, GET /admin)")
+    print(f"MCPShield (based on Doorkeeper by juan) listening on {HOST}:{PORT}  (POST /tool, GET /health, GET /admin)")
     if not ADMIN_KEY and HOST not in LOOPBACK_HOSTS:
         print("WARNING: ADMIN_KEY is not set and HOST is not loopback — "
               "/admin/* is disabled (403) until ADMIN_KEY is set. "

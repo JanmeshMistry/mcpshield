@@ -3,13 +3,13 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "doorkeeper"
+name = "mcpshield"
 version = "0.3.1"
-description = "AI agent security gateway for LLM tool use: per-agent allowlists, rate limits, argument validation, indirect prompt injection scanning, secret redaction, and audited approvals. Python stdlib only."
+description = "MCPShield: a Doorkeeper-derived tool gateway with deterministic cross-tool taint tracking. Python stdlib only."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "juan" }]
+authors = [{ name = "MCPShield contributors" }, { name = "juan (upstream Doorkeeper author)" }]
 keywords = [
     "ai-agents", "llm", "llm-security", "ai-agent-security",
     "guardrails", "prompt-injection", "indirect-prompt-injection",
@@ -30,9 +30,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/juan-s001/Doorkeeper"
-Repository = "https://github.com/juan-s001/Doorkeeper"
-Issues = "https://github.com/juan-s001/Doorkeeper/issues"
+"Upstream source" = "https://github.com/juan-s001/Doorkeeper"
 
 [tool.setuptools]
 packages = ["doorkeeper", "doorkeeper.integrations"]
