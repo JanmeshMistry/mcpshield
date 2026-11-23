@@ -189,7 +189,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         d = GUARD.approve(approval_id) if approve else GUARD.reject(approval_id)
         self._send_json(200, {"decision": d.decision, "reason": d.reason,
-                              "output": d.output, "approval_id": d.approval_id})
+                              "output": d.output, "approval_id": d.approval_id,
+                              "output_id": d.output_id, "output_labels": d.output_labels})
 
     def do_POST(self):
         parsed = urlparse(self.path)
@@ -269,7 +270,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b'{"error": "body_must_be_object"}')
             return
         key = self.headers.get("X-Agent-Key", "")
-        d = GUARD.handle(key, body.get("tool", ""), body.get("args", {}))
+        d = GUARD.handle(key, body.get("tool", ""), body.get("args", {}),
+                         arg_sources=body.get("arg_sources"))
         # Oracle mitigation (opt-in): detailed reasons help a legitimate
         # agent debug, but they also let a key-guesser distinguish
         # "wrong key" from "right key, wrong tool". Set
@@ -281,7 +283,8 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("GENERIC_TOOL_REASONS", "") == "1" and d.decision == "BLOCK":
             reason = "blocked"
         self._send_json(200, {"decision": d.decision, "reason": reason,
-                              "output": d.output, "approval_id": d.approval_id})
+                              "output": d.output, "approval_id": d.approval_id,
+                              "output_id": d.output_id, "output_labels": d.output_labels})
 
     def do_DELETE(self):
         parsed = urlparse(self.path)

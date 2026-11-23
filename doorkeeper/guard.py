@@ -15,6 +15,7 @@ from .audit import AuditLog
 from .classifier import scan_output_classified
 from .policy import DEFAULT_POLICIES
 from .scanner import scan_output
+from .taint import TaintTracker, labels, output_labels, union_labels, violation
 from . import tools
 
 
@@ -24,6 +25,8 @@ class Decision:
     reason: str
     output: str = ""
     approval_id: str = ""
+    output_id: str = ""
+    output_labels: tuple[str, ...] = ()
 
 
 class RateLimiter:
@@ -233,7 +236,7 @@ def _is_single_read_only_query(query: str) -> bool:
 
 class Guard:
     def __init__(self, policies=None, audit_path="audit.jsonl", audit_sink=None, executor=None, approvals_path=None,
-                 scanner="regex", classifier=None):
+                 scanner="regex", classifier=None, tool_output_labels=None):
         # Output scanner backend. "regex" is the default and stays it:
         # the classifier is opt-in (scanner="classifier", or SCANNER=classifier
         # on the server). An unknown name fails at construction, loudly,
@@ -243,6 +246,10 @@ class Guard:
             raise ValueError(f"unknown scanner backend: {scanner!r} (want regex|classifier)")
         self.scanner = scanner
         self.classifier = classifier  # None = default classifier, trained lazily
+        self.taint = TaintTracker()
+        # Trusted application configuration only, never supplied by an agent.
+        self.tool_output_labels = {tool: labels(value) for tool, value in
+                                  (tool_output_labels or {}).items()}
         # Copy the default policies, don't share them: the old code
         # used the same dict (and the same Policy objects) for every
         # Guard, so set_tool_allowed() in one guard changed the
@@ -315,7 +322,7 @@ class Guard:
             pass
 
     # --- Approvals ---------------------------------------------------
-    def _create_approval(self, policy, tool_name, args):
+    def _create_approval(self, policy, tool_name, args, inherited_labels=()):
         # Full UUID hex, not 8 chars: an 8-char id is only 32 bits
         # and guessable if an approval endpoint is ever exposed.
         # Approve/reject already require admin auth, but defence in
@@ -329,6 +336,7 @@ class Guard:
             "tenant": policy.tenant_id,
             "tool": tool_name,
             "args": dict(args),
+            "taint_labels": sorted(inherited_labels),
             "created_at": now,
             "expires_at": now + self.approval_ttl_seconds,
         }
@@ -370,7 +378,8 @@ class Guard:
             self._audit(policy, pending["tool"], d)
             return d
         return self._execute_and_scan(policy, pending["tool"], pending["args"],
-                                      audit_reason_prefix="approval_granted")
+                                      audit_reason_prefix="approval_granted",
+                                      inherited_labels=pending.get("taint_labels", ()))
 
     def reject(self, approval_id: str) -> Decision:
         with self._lock:
@@ -386,9 +395,12 @@ class Guard:
         self._audit(policy, pending["tool"], d)
         return d
 
-    def _scan_and_decide(self, policy, tool_name, raw, audit_reason_prefix=None, audit=True):
+    def _scan_and_decide(self, policy, tool_name, raw, audit_reason_prefix=None, audit=True,
+                         inherited_labels=()):
         """Scan tool output, optionally audit once, and return Decision."""
         text = raw if isinstance(raw, str) else str(raw)
+        assigned = output_labels(tool_name, text, inherited_labels,
+                                 self.tool_output_labels.get(tool_name))
         if self.scanner == "classifier":
             blocked, cleaned, scan_reasons = scan_output_classified(
                 text, classifier=self.classifier)
@@ -396,25 +408,43 @@ class Guard:
             blocked, cleaned, scan_reasons = scan_output(text)
         if blocked:
             reason = scan_reasons[0] if scan_reasons else "output_blocked"
-            d = Decision("BLOCK", reason)
+            d = Decision("BLOCK", reason, output_labels=tuple(sorted(assigned)))
             if audit:
                 self._audit(policy, tool_name, d)
             return d
         reason = "ok" if not scan_reasons else ";".join(scan_reasons)
         if audit_reason_prefix:
             reason = f"{audit_reason_prefix}:{reason}" if reason != "ok" else audit_reason_prefix
-        d = Decision("ALLOW", reason, output=cleaned)
+        d = Decision("ALLOW", reason, output=cleaned, output_labels=tuple(sorted(assigned)))
         if audit and not self._audit(policy, tool_name, d):
             return Decision("BLOCK", "audit_failure")
+        d.output_id = self.taint.register(policy.key, assigned)
         return d
 
-    def _execute_and_scan(self, policy, tool_name, args, audit_reason_prefix=None):
+    def _execute_and_scan(self, policy, tool_name, args, audit_reason_prefix=None,
+                          inherited_labels=()):
         """Run the executor, scan the output, audit once, return Decision."""
         try:
             raw = self.executor(tool_name, args, policy)
         except Exception as e:  # noqa: BLE001 - fail closed on purpose
             return self._decide("BLOCK", f"tool_error:{type(e).__name__}", tool_name, policy)
-        return self._scan_and_decide(policy, tool_name, raw, audit_reason_prefix=audit_reason_prefix)
+        return self._scan_and_decide(policy, tool_name, raw, audit_reason_prefix=audit_reason_prefix,
+                                     inherited_labels=inherited_labels)
+
+    def track_source(self, agent_key, text, source_labels):
+        """Trusted orchestrator API for system/user/external input provenance.
+
+        Never expose label selection to the untrusted agent. No source text is
+        retained; returns an ID for handle(..., arg_sources={name: [ID]}).
+        """
+        with self._lock:
+            policy = self.policies.get(agent_key)
+            if policy is None or (policy.expires_at is not None and time.time() > policy.expires_at):
+                raise ValueError("unknown or expired agent")
+            if not isinstance(text, str):
+                raise ValueError("source text must be a string")
+            assigned = output_labels("source", text, source_labels=labels(source_labels))
+            return self.taint.register(agent_key, assigned)
 
     # --- Management: edit / configure / update policies -------------
     def list_policies(self):
@@ -467,7 +497,8 @@ class Guard:
             from .policy import save_policies
             save_policies(self.policies, self.policies_path)
 
-    def validate(self, agent_key: str, tool_name: str, args: dict, *, audit_allow: bool = True) -> Decision:
+    def validate(self, agent_key: str, tool_name: str, args: dict, *, audit_allow: bool = True,
+                 arg_sources=None) -> Decision:
         """Validate a tool call without executing it.
 
         Intended for external runtimes (hooks, framework tool wrappers, MCP
@@ -476,7 +507,7 @@ class Guard:
         ``scan_result()`` so a single tool call writes one final audit record.
         """
         with self._lock:
-            policy, blocked_or_approval = self._validate_locked(agent_key, tool_name, args)
+            policy, blocked_or_approval = self._validate_locked(agent_key, tool_name, args, arg_sources)
             if blocked_or_approval is not None:
                 return blocked_or_approval
             d = Decision("ALLOW", "ok")
@@ -509,11 +540,11 @@ class Guard:
                 audit_reason_prefix=audit_reason_prefix, audit=audit,
             )
 
-    def handle(self, agent_key: str, tool_name: str, args: dict) -> Decision:
+    def handle(self, agent_key: str, tool_name: str, args: dict, *, arg_sources=None) -> Decision:
         with self._lock:
-            return self._handle_locked(agent_key, tool_name, args)
+            return self._handle_locked(agent_key, tool_name, args, arg_sources)
 
-    def _validate_locked(self, agent_key: str, tool_name: str, args: dict):
+    def _validate_locked(self, agent_key: str, tool_name: str, args: dict, arg_sources=None):
         """Run pre-execution checks; return ``(policy, None)`` or ``(None, Decision)``."""
         # 0. Malformed input must be a BLOCK, never a crash.
         if not isinstance(agent_key, str) or not isinstance(tool_name, str) \
@@ -539,6 +570,14 @@ class Guard:
         # 3. Allowlist.
         if tool_name not in policy.allowed_tools:
             return None, self._decide("BLOCK", "tool_not_allowed", tool_name, policy)
+        # Provenance is checked before argument validation, approvals or execution.
+        try:
+            arg_labels = self.taint.resolve(agent_key, args, arg_sources)
+        except ValueError:
+            return None, self._decide("BLOCK", "taint_invalid_source", tool_name, policy)
+        taint_error = violation(tool_name, args, arg_labels)
+        if taint_error:
+            return None, self._decide("BLOCK", taint_error, tool_name, policy)
         # 4. Argument validation.
         arg_error = self._validate_args(policy, tool_name, args)
         if arg_error:
@@ -548,22 +587,23 @@ class Guard:
             query = args.get("query", "")
             if DESTRUCTIVE_SQL.search(query) or not _is_single_read_only_query(query):
                 if policy.requires_approval_for_high_risk:
-                    return None, self._create_approval(policy, tool_name, args)
+                    return None, self._create_approval(policy, tool_name, args, union_labels(arg_labels))
                 return None, self._decide("BLOCK", "destructive_sql_blocked", tool_name, policy)
         rule_spec = policy.tool_rules.get(tool_name)
         if isinstance(rule_spec, dict) and rule_spec.get("requires_approval"):
             if policy.requires_approval_for_high_risk:
-                return None, self._create_approval(policy, tool_name, args)
+                return None, self._create_approval(policy, tool_name, args, union_labels(arg_labels))
             return None, self._decide("BLOCK", "high_risk_tool_blocked", tool_name, policy)
         return policy, None
 
-    def _handle_locked(self, agent_key: str, tool_name: str, args: dict) -> Decision:
-        policy, early = self._validate_locked(agent_key, tool_name, args)
+    def _handle_locked(self, agent_key: str, tool_name: str, args: dict, arg_sources=None) -> Decision:
+        policy, early = self._validate_locked(agent_key, tool_name, args, arg_sources)
         if early is not None:
             return early
         # 5+6. Execute (mock by default, real if executor was passed),
         # then scan output BEFORE it returns to the agent.
-        return self._execute_and_scan(policy, tool_name, args)
+        inherited = union_labels(self.taint.resolve(agent_key, args, arg_sources))
+        return self._execute_and_scan(policy, tool_name, args, inherited_labels=inherited)
 
     def _validate_args(self, policy, tool_name, args):
         def _as_str(value):
