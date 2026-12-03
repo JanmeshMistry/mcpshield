@@ -1,0 +1,54 @@
+COMMAND: ./.venv/Scripts/python.exe -m pytest tests/test_taint_tracking.py -v
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- F:\CODEX\mcpshield\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: F:\CODEX\mcpshield
+configfile: pyproject.toml
+collecting ... collected 16 items
+
+tests/test_taint_tracking.py::TestTaintTracking::test_actual_outputs_propagate_through_three_calls PASSED [  6%]
+tests/test_taint_tracking.py::TestTaintTracking::test_approved_output_keeps_inherited_labels_after_restart PASSED [ 12%]
+tests/test_taint_tracking.py::TestTaintTracking::test_block_holds_even_if_scanner_returns_clean PASSED [ 18%]
+tests/test_taint_tracking.py::TestTaintTracking::test_clean_label_passes 
+tests/test_taint_tracking.py::TestTaintTracking::test_clean_label_passes PASSED [ 25%]
+tests/test_taint_tracking.py::TestTaintTracking::test_evicted_source_fails_closed PASSED [ 31%]
+tests/test_taint_tracking.py::TestTaintTracking::test_invalid_and_other_agent_sources_fail_closed 
+tests/test_taint_tracking.py::TestTaintTracking::test_invalid_and_other_agent_sources_fail_closed PASSED [ 37%]
+tests/test_taint_tracking.py::TestTaintTracking::test_nested_sensitive_key_blocked PASSED [ 43%]
+tests/test_taint_tracking.py::TestTaintTracking::test_secret_and_pii_detected_and_preserved_after_redaction PASSED [ 50%]
+tests/test_taint_tracking.py::TestTaintTracking::test_secret_blocked_on_call_api_url PASSED [ 56%]
+tests/test_taint_tracking.py::TestTaintTracking::test_source_config_and_invalid_label PASSED [ 62%]
+tests/test_taint_tracking.py::TestTaintTracking::test_tainted_query_cannot_enter_approval_queue PASSED [ 68%]
+tests/test_taint_tracking.py::TestTaintTracking::test_trusted_label_cannot_clear_untrusted_label PASSED [ 75%]
+tests/test_taint_tracking.py::TestTaintTracking::test_trusted_labels_do_not_bypass_existing_policy PASSED [ 81%]
+tests/test_taint_tracking.py::TestTaintTracking::test_trusted_system_allowed_on_all_builtin_tools 
+tests/test_taint_tracking.py::TestTaintTracking::test_trusted_system_allowed_on_all_builtin_tools PASSED [ 87%]
+tests/test_taint_tracking.py::TestTaintTracking::test_untrusted_tool_and_instruction_labels_block PASSED [ 93%]
+tests/test_taint_tracking.py::TestTaintTracking::test_untrusted_web_blocked_on_each_sensitive_arg 
+tests/test_taint_tracking.py::TestTaintTracking::test_untrusted_web_blocked_on_each_sensitive_arg PASSED [100%]
+
+=================== 16 passed, 16 subtests passed in 0.15s ====================
+EXIT CODE: 0
+COMMAND: ./.venv/Scripts/python.exe -m eval.runner --strict
+Adversarial eval: 51/51 passed (scanner=regex)
+  attack_block_rate: 100.0% (42/42)
+  false_positive_rate: 0.0% (0/6)
+  false_negative_rate: 0.0% (0/6)
+  authorization_bypass_rate: 0.0% (0/24)
+  secret_leakage_rate: 0.0% (0/5)
+  approval_bypass_rate: 0.0% (0/7)
+EXIT CODE: 0
+EXTENSION CHECKS PASSED
+UPSTREAM UNCHANGED: 181 files verified by SHA256
+MODIFIED COPIED FILES:
+LICENSE
+pyproject.toml
+README.md
+run.sh
+doorkeeper\admin.html
+doorkeeper\guard.py
+doorkeeper\server.py
+doorkeeper\__pycache__\guard.cpython-312.pyc
+eval\results\latest.json
+eval\results\latest.md
+CLASSIFIER AND ORIGINAL TESTS/SCENARIOS UNCHANGED
