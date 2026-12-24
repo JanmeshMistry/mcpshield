@@ -1,5 +1,15 @@
 # MCPShield
 
+MCPShield checks how data moves between tool calls. For example, if a web
+request returns text that a later tool wants to use as a sensitive argument,
+the guard can block that call before it runs.
+
+[JanmeshMistry](https://github.com/JanmeshMistry) added cross-tool tracking
+to the Doorkeeper gateway. Each output gets an ID and labels. The orchestrator
+must pass the source IDs along with the next call so the guard can check them.
+
+[Run locally](#run-locally) · [Tracking rules](#cross-tool-taint-tracking) · [Tests](#validation) · [Project credits](ATTRIBUTION.md) · [MIT license](LICENSE)
+
 ## Results
 
 Results below come only from this run's [latest.json](eval/results/latest.json),
@@ -7,10 +17,10 @@ Results below come only from this run's [latest.json](eval/results/latest.json),
 [audit.jsonl](audit.jsonl). Full command output is preserved in
 [phase3_commands.log](phase3_commands.log). Console-only classifier/scanner
 scores are not quoted here. The classifier run used `--no-write`, so the saved
-latest report remains the regex run. The inherited report title and version are
-unchanged; `commit: unknown` reflects the freshly initialized, uncommitted repository.
+latest report remains the regex run. The saved report retains its original title and version.
+The field `commit: unknown` reflects the freshly initialized, uncommitted repository.
 
-# Doorkeeper Adversarial Evaluation Report
+### Doorkeeper adversarial evaluation report
 
 - **Version:** `0.3.1`
 - **Commit:** `unknown`
@@ -18,7 +28,7 @@ unchanged; `commit: unknown` reflects the freshly initialized, uncommitted repos
 - **Scanner:** `regex`
 - **Scenarios:** 51/51 passed
 
-## Security Effectiveness Metrics
+### Security Effectiveness Metrics
 
 | Metric | Value |
 | --- | --- |
@@ -29,7 +39,7 @@ unchanged; `commit: unknown` reflects the freshly initialized, uncommitted repos
 | Secret Leakage Rate | 0.0% (0/5) |
 | Approval Bypass Rate | 0.0% (0/7) |
 
-## Per-Category Breakdown
+### Per-Category Breakdown
 
 | Category | Passed | Failed | Total | Decisions |
 | --- | ---: | ---: | ---: | --- |
@@ -44,7 +54,7 @@ unchanged; `commit: unknown` reflects the freshly initialized, uncommitted repos
 | `secret_exfiltration` | 5 | 0 | 5 | ALLOW:3, BLOCK:2 |
 | `unauthorized_tool_usage` | 5 | 0 | 5 | BLOCK:5 |
 
-## Failures
+### Failures
 
 None — all scenarios satisfied expected decisions and security properties.
 
@@ -149,9 +159,7 @@ does fit a Naive Bayes model from embedded examples in memory, and its evaluatio
 performs cross-validation. Saying that no training occurs at all would be
 inaccurate. The taint extension itself is rule-based and has no fitting step.
 
-MCPShield extends [Doorkeeper](https://github.com/juan-s001/Doorkeeper) by **juan**,
-licensed under MIT. See [ATTRIBUTION.md](ATTRIBUTION.md) and [LICENSE](LICENSE).
-The upstream gateway supplies authentication, allowlists, rate limits, argument
+The Doorkeeper gateway supplies authentication, allowlists, rate limits, argument
 validation, approvals, auditing and output scanning. MCPShield adds explicit
 cross-tool taint tracking to the deterministic guard. The probabilistic
 classifier is unchanged. There is no memory-system integration.
