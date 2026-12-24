@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mcpshield"
 version = "0.3.1"
-description = "MCPShield: a Doorkeeper-derived tool gateway with deterministic cross-tool taint tracking. Python stdlib only."
+description = "MCPShield tracks data across tool calls in the Doorkeeper gateway using deterministic rules and the Python standard library."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
