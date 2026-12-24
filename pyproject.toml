@@ -9,7 +9,8 @@ description = "MCPShield tracks data across tool calls in the Doorkeeper gateway
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "MCPShield contributors" }]
+authors = [{ name = "juan (Doorkeeper upstream)" }, { name = "Janmesh Mistry (MCPShield extension)" }]
+maintainers = [{ name = "Janmesh Mistry" }]
 keywords = [
     "ai-agents", "llm", "llm-security", "ai-agent-security",
     "guardrails", "prompt-injection", "indirect-prompt-injection",

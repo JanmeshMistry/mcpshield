@@ -4,13 +4,23 @@ MCPShield checks how data moves between tool calls. For example, if a web
 request returns text that a later tool wants to use as a sensitive argument,
 the guard can block that call before it runs.
 
-[JanmeshMistry](https://github.com/JanmeshMistry) added cross-tool tracking
-to the Doorkeeper gateway. Each output gets an ID and labels. The orchestrator
-must pass the source IDs along with the next call so the guard can check them.
+MCPShield is a research extension of the MIT-licensed [Doorkeeper](https://github.com/juan-s001/Doorkeeper) security gateway by juan-s001.
+
+## Research contribution
+
+[Janmesh Mistry](https://github.com/JanmeshMistry) developed the cross-tool taint tracking extension to investigate how explicit data provenance can help prevent indirect prompt injection and unintended disclosure across agent tool calls.
+
+- **Provenance tracking:** guard-issued output IDs and deterministic labels propagate through explicit argument-source dependencies.
+- **Policy enforcement:** untrusted data entering sensitive arguments and secret/PII propagation to outbound API calls can be blocked before execution.
+- **Isolation and validation:** agent-scoped source IDs, bounded retention, fail-closed handling of invalid IDs, and focused acceptance tests.
+
+Explore the [implementation](doorkeeper/taint.py), [guard integration](doorkeeper/guard.py), and [acceptance tests](tests/test_taint_tracking.py). The underlying gateway, scanner, classifier and original evaluation scenarios are inherited from Doorkeeper; see [Attribution](ATTRIBUTION.md) for the contribution breakdown. This extension requires a trusted orchestrator to provide complete provenance.
 
 [Run locally](#run-locally) · [Tracking rules](#cross-tool-taint-tracking) · [Tests](#validation) · [Project credits](ATTRIBUTION.md) · [MIT license](LICENSE)
 
 ## Results
+
+These saved results cover the integrated system using inherited evaluation scenarios; they are not an isolated measurement of the new taint-tracking feature or evidence of universal attack prevention. See the focused extension tests under [Validation](#validation).
 
 Results below come only from this run's [latest.json](eval/results/latest.json),
 [latest.md](eval/results/latest.md), [perf.json](eval/results/perf.json), and
